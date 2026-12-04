@@ -180,7 +180,7 @@ The deploy probe runs only after the first two pass, with at most three rounds,
 
 ## Default Login
 
-- `admin@triangle.local`
-- `password123`
-
-Change passwords before real operation.
+There is no default login. When the app creates a new data file and no valid
+`RELEASE_*` accounts are configured, it creates a local administrator and
+prints the account address and generated password once in the container startup log.
+Production requires a nonblank `SESSION_SECRET` to start.

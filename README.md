@@ -32,13 +32,6 @@ Continuing from another PC or Codex session:
 
 - See [docs/codex-handoff.md](docs/codex-handoff.md)
 
-Demo accounts:
-
-- `admin@triangle.local` / `password123`
-- `accounting@triangle.local` / `password123`
-- `pm@triangle.local` / `password123`
-- `designer@triangle.local` / `password123`
-
 ## Database
 
 For local PostgreSQL:

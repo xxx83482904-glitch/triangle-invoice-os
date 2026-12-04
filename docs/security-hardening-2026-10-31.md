@@ -1,5 +1,7 @@
 # セキュリティ強化（2026-10-31、PR-0）
 
+**2026-12-04 追記**　本番で `SESSION_SECRET` が未設定でも警告だけで起動できるという以下の記述は、2026-10-31 時点の仕様です。現在は未設定・空文字・空白のみの場合、本番サーバーは起動時に終了します。ホストに `SESSION_SECRET` を設定して再起動してください。
+
 対象: `src/lib/store.ts`（本番利用者の定数）、`src/app/api/admin/deploy/route.ts`（自己デプロイの認証）、`src/lib/auth.ts`（セッション秘密鍵）、`eslint.config.mjs`、`docs/codex-handoff.md`。
 
 ## 変更

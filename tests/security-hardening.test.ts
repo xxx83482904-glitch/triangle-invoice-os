@@ -4,9 +4,41 @@ import { compareSync } from "bcryptjs";
 import { fixture, timestamp } from "./document-fixture";
 import { applyReleaseUsers, releaseUserSeeds } from "../src/lib/release-users";
 import { DeployFailureLimiter, deployEnabled, deployTokenMatches } from "../src/lib/deploy-auth";
+import { resolveSessionSecret } from "../src/lib/session-secret";
 
 const later = "2026-10-31T12:00:00.000Z";
 const token = "local-test-only-deploy-token-0123456789abcdef";
+const developmentSecret = "triangle-invoice-os-local-development-secret";
+
+test("production rejects unset, empty and whitespace-only session secrets without revealing the development secret", () => {
+  for (const SESSION_SECRET of [undefined, "", " \t\n "]) {
+    assert.throws(() => resolveSessionSecret({ NODE_ENV: "production", SESSION_SECRET }), (error) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /SESSION_SECRET is not set/);
+      assert.match(error.message, /refuses to run in production/);
+      assert.match(error.message, /set SESSION_SECRET on the host and restart/i);
+      assert.ok(!error.message.includes(developmentSecret));
+      return true;
+    });
+  }
+});
+
+test("production and development use a configured session secret verbatim without warning", (t) => {
+  const warn = t.mock.fn();
+  const secret = "  test-session-secret  ";
+  for (const NODE_ENV of ["production", "development"]) {
+    assert.equal(resolveSessionSecret({ NODE_ENV, SESSION_SECRET: secret }, warn), secret);
+  }
+  assert.equal(warn.mock.callCount(), 0);
+});
+
+test("development falls back to the local secret and warns only once", (t) => {
+  const warn = t.mock.fn();
+  for (const SESSION_SECRET of [undefined, "", " \t "]) {
+    assert.equal(resolveSessionSecret({ NODE_ENV: "development", SESSION_SECRET }, warn), developmentSecret);
+    assert.equal(warn.mock.callCount(), 1);
+  }
+});
 
 test("release seeds come from the environment and need both an address and a usable password", () => {
   assert.deepEqual(releaseUserSeeds({}), []);
