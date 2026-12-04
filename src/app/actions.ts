@@ -11,7 +11,7 @@ import { signIn, signOut, requireUser } from "@/lib/auth";
 import { companyClientId, companyFromParam, mailSorterCompany, type CompanyScope } from "@/lib/company";
 import { deleteReceivedInvoiceFile, uploadedFileNameFromUrl } from "@/lib/files";
 import { assertCan, assertCompanyAccess, can, canEditOptionGroup } from "@/lib/rbac";
-import { defaultPathForUser, pathForUser } from "@/lib/app-navigation";
+import { pathForUser } from "@/lib/app-navigation";
 import { mutateData, newId, readData, restoreUndoState, withDataMutationLock, writeData } from "@/lib/store";
 import { visibleProjects } from "@/lib/documents";
 import { applyIssuedInvoiceEdits } from "@/lib/issued-invoice-edits";
@@ -229,12 +229,6 @@ export async function registerAction(_prev: RegisterState, formData: FormData): 
   }
   revalidatePath("/users");
   return { error: "", success: true };
-}
-
-export async function guestLoginAction() {
-  const user = await signIn("guest@triangle.local", "password123");
-  if (!user) redirect("/login");
-  redirect(defaultPathForUser(user));
 }
 
 export async function logoutAction() {
