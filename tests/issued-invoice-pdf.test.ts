@@ -68,9 +68,9 @@ test("estimate PDF has issuer, seal and validity but no payment instructions or 
   try {
     const result = await parser.getText(); const text = result.text.replaceAll(/\s/g, "");
     assert.equal(result.total, 1);
-    for (const value of ["見積書", "EST-2026-0001", "2026/03/31", "49,500", invoiceIssuer.name, "〒106-0031", "東京都港区西麻布3-20-9", "ハイネス麻布901"]) assert.ok(text.includes(value));
-    for (const value of ["ご請求", "お支払期限", "振込先", invoiceIssuer.accountNumber, "PRIVATE_ONLY", "107-0062", "南青山", "OakBuilding301"]) assert.ok(!text.includes(value));
-    assert.ok(text.indexOf(invoiceIssuer.name) < text.indexOf("東京都港区西麻布3-20-9"));
+    for (const value of ["見積書", "EST-2026-0001", "2026/03/31", "49,500", invoiceIssuer.name, "〒107-0062", "東京都港区南青山4-16-3", "OakBuilding301"]) assert.ok(text.includes(value));
+    for (const value of ["ご請求", "お支払期限", "振込先", invoiceIssuer.accountNumber, "PRIVATE_ONLY", "106-0031", "西麻布", "ハイネス麻布"]) assert.ok(!text.includes(value));
+    assert.ok(text.indexOf(invoiceIssuer.name) < text.indexOf("東京都港区南青山4-16-3"));
   } finally { await parser.destroy(); }
 });
 
