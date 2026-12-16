@@ -68,9 +68,9 @@ test("estimate PDF has issuer, seal and validity but no payment instructions or 
   try {
     const result = await parser.getText(); const text = result.text.replaceAll(/\s/g, "");
     assert.equal(result.total, 1);
-    for (const value of ["見積書", "EST-2026-0001", "2026/03/31", "49,500", invoiceIssuer.name, invoiceIssuer.address]) assert.ok(text.includes(value));
-    for (const value of ["ご請求", "お支払期限", "振込先", invoiceIssuer.accountNumber, "PRIVATE_ONLY"]) assert.ok(!text.includes(value));
-    assert.ok(text.indexOf(invoiceIssuer.name) < text.indexOf(invoiceIssuer.address));
+    for (const value of ["見積書", "EST-2026-0001", "2026/03/31", "49,500", invoiceIssuer.name, "〒106-0031", "東京都港区西麻布3-20-9", "ハイネス麻布901"]) assert.ok(text.includes(value));
+    for (const value of ["ご請求", "お支払期限", "振込先", invoiceIssuer.accountNumber, "PRIVATE_ONLY", "107-0062", "南青山", "OakBuilding301"]) assert.ok(!text.includes(value));
+    assert.ok(text.indexOf(invoiceIssuer.name) < text.indexOf("東京都港区西麻布3-20-9"));
   } finally { await parser.destroy(); }
 });
 
@@ -83,6 +83,8 @@ test("new invoice PDF embeds Japanese, requested issuer and bank on one A4 page"
     assert.equal(result.total, 1);
     const text = result.text.replaceAll(/\s/g, "");
     assert.ok(text.includes("設計二回目請求書"));
+    for (const value of ["〒107-0062", "東京都港区南青山4-16-3", "OakBuilding301"]) assert.ok(text.includes(value), value);
+    for (const value of ["106-0031", "西麻布", "ハイネス麻布"]) assert.ok(!text.includes(value), value);
     for (const value of [...Object.values(invoiceIssuer), "49,500", "45,000", "4,500", "30,000", "15,000", "株式会社サンプル御中", "2026/02/28"]) {
       assert.ok(text.includes(value.replaceAll(/\s/g, "")), value);
     }

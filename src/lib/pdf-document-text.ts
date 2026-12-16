@@ -4,9 +4,9 @@ import type { AppData, InvoicePdfText, InvoicePdfTextKey } from "@/lib/types";
 export const invoiceIssuer = {
   name: "株式会社トライアングル.JP",
   registrationNumber: "T2010401133651",
-  postalCode: "106-0031",
-  address: "東京都港区西麻布3-20-9",
-  building: "ハイネス麻布901",
+  postalCode: "107-0062",
+  address: "東京都港区南青山4-16-3",
+  building: "Oak Building 301",
   phone: "03-6260-9614",
   bank: "三菱UFJ銀行",
   branch: "六本木支店",
@@ -15,11 +15,18 @@ export const invoiceIssuer = {
   accountName: "カ)トライアングルドットジェーピー",
 } as const;
 
+const estimateIssuerAddress = {
+  postalCode: "106-0031",
+  address: "東京都港区西麻布3-20-9",
+  building: "ハイネス麻布901",
+} as const;
+
 export type PdfTextValues = Record<InvoicePdfTextKey, string>;
 
 // The standard wording of a document, before anything chosen for this document.
 export function pdfTextDefaults(document: { clientId: string; projectId: string; billingLabel?: string }, data: Pick<AppData, "clients" | "projects">, kind: PdfDocumentKind): PdfTextValues {
   const estimate = kind === "estimate";
+  const issuerAddress = estimate ? estimateIssuerAddress : invoiceIssuer;
   const title = estimate ? "見積書" : "請求書";
   const client = data.clients.find((c) => c.id === document.clientId);
   const project = data.projects.find((p) => p.id === document.projectId);
@@ -29,9 +36,9 @@ export function pdfTextDefaults(document: { clientId: string; projectId: string;
     subject: [project?.name, document.billingLabel].filter(Boolean).join(" "),
     greeting: estimate ? "下記のとおりお見積もり申し上げます。" : "下記のとおりご請求申し上げます。",
     issuerName: invoiceIssuer.name,
-    issuerPostalCode: `〒${invoiceIssuer.postalCode}`,
-    issuerAddress: invoiceIssuer.address,
-    issuerBuilding: invoiceIssuer.building,
+    issuerPostalCode: `〒${issuerAddress.postalCode}`,
+    issuerAddress: issuerAddress.address,
+    issuerBuilding: issuerAddress.building,
     issuerPhone: `T.${invoiceIssuer.phone}`,
     issuerRegistration: `登録番号 ${invoiceIssuer.registrationNumber}`,
     bankLine: `${invoiceIssuer.bank}　${invoiceIssuer.branch}　${invoiceIssuer.accountType} ${invoiceIssuer.accountNumber}`,
