@@ -9,8 +9,8 @@ import { Amount, AttentionRow, CaptureTile, Card, DetailRow, DoneMark, HomeHeade
 // Company card screens: the person pays with their own company card, so a receipt is attached to a use on that
 // card's statement instead of being reimbursed.
 
-export function CardHomeScreen({ name, card, stats, returned, drafts, install, onCard, onExpense, onLibrary, onList, onReturned, onDrafts, onMissing }: {
-  name: string; card: MyCardView; stats: ExpenseStats; returned: number; drafts: number; install: React.ReactNode;
+export function CardHomeScreen({ name, card, stats, returned, drafts, railButton, install, onCard, onExpense, onLibrary, onList, onReturned, onDrafts, onMissing }: {
+  name: string; card: MyCardView; stats: ExpenseStats; returned: number; drafts: number; railButton: React.ReactNode; install: React.ReactNode;
   onCard: () => void; onExpense: () => void; onLibrary: () => void; onList: () => void; onReturned: () => void; onDrafts: () => void; onMissing: () => void;
 }) {
   return <Screen>
@@ -25,6 +25,7 @@ export function CardHomeScreen({ name, card, stats, returned, drafts, install, o
       <CaptureTile title="会社カードで払った" caption={`${card.account.label}・撮って明細に付ける`} icon={<CreditCard className="size-6" strokeWidth={1.5} />} onClick={onCard} className="h-[140px]" />
       <CaptureTile variant="paper" title="自分で立て替えた" caption="撮って申請・あとで口座に振込" icon={<Wallet className="size-6" strokeWidth={1.5} />} onClick={onExpense} className="h-[116px]" />
       <TextButton onClick={onLibrary}>写真・PDFから選ぶ</TextButton>
+      {railButton}
       {install}
     </div>
   </Screen>;

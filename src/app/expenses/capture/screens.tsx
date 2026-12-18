@@ -9,11 +9,13 @@ import { CardMatchBox, CardReceiptList } from "./card-screens";
 import { amountOf, missing, type CardReceiptView, type CardUseView, type Draft, type FieldKey, type MyClaim, type Option } from "./model";
 import type { ExpenseStats } from "@/lib/expense-home-stats";
 import { Amount, AttentionRow, AutoBadge, CaptureTile, Card, DetailRow, DoneMark, Eyebrow, HomeHeader, Notice, PrimaryButton, ReceiptThumb, Row, Screen, SecondaryButton, Segmented, Status, StatusSteps, SummaryPanel, TextButton, TopBar, dateTimeLabel, dayLabel, statusText, statusTone } from "./ui";
+import { TrainFront } from "lucide-react";
+import { railDetails, railLabel } from "@/lib/rail-trip";
 
 const label = (options: Option[], value: string) => options.find((row) => row.value === value)?.label || "";
 
-export function HomeScreen({ name, stats, returned, drafts, install, onCamera, onLibrary, onList, onReturned, onDrafts }: {
-  name: string; stats: ExpenseStats; returned: number; drafts: number; install: React.ReactNode;
+export function HomeScreen({ name, stats, returned, drafts, railButton, install, onCamera, onLibrary, onList, onReturned, onDrafts }: {
+  name: string; stats: ExpenseStats; returned: number; drafts: number; railButton: React.ReactNode; install: React.ReactNode;
   onCamera: () => void; onLibrary: () => void; onList: () => void; onReturned: () => void; onDrafts: () => void;
 }) {
   return <Screen>
@@ -25,6 +27,7 @@ export function HomeScreen({ name, stats, returned, drafts, install, onCamera, o
       <div className="min-h-4 flex-1" />
       <CaptureTile title="領収書を撮る" caption="続けて何枚でも。金額・日付・お店は自動で読み取ります" icon={<Camera className="size-6" strokeWidth={1.5} />} onClick={onCamera} className="h-[236px]" />
       <SecondaryButton onClick={onLibrary}><ImagePlus className="size-[18px]" strokeWidth={1.6} />写真・PDFから選ぶ</SecondaryButton>
+      {railButton}
       {install}
     </div>
   </Screen>;
@@ -197,7 +200,7 @@ export function ListScreen({ claims, fresh, card, initialKind = "expense", onBac
         {rows.map((row) => <li key={row.id}><button type="button" onClick={() => onOpen(row.id)}
           className={`cap-surface cap-press flex w-full flex-col gap-3 px-5 py-4 text-left ${fresh.has(row.id) ? "shadow-[inset_0_0_0_1.5px_var(--foreground),var(--cap-shadow)]" : ""}`}>
           <span className="flex w-full items-start gap-3">
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="flex items-center gap-2 text-[16px]"><span className="truncate">{row.payee}</span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5"><span className="flex items-center gap-2 text-[16px]"><span className="truncate">{row.rail ? railLabel(row.rail) : row.payee}</span>
               {fresh.has(row.id) ? <span className="shrink-0 rounded-full bg-foreground px-2 py-0.5 text-[10.5px] tracking-[0.12em] text-background">たった今</span> : null}</span>
               <span className="truncate text-[12.5px] tracking-[0.04em] text-muted-foreground">{dayLabel(row.spentOn)}・{row.purpose}</span></span>
             <Amount value={row.amount} className="text-[19px]" />
@@ -230,9 +233,9 @@ export function DetailScreen({ claim, onBack, onEdit, onWithdraw }: { claim: MyC
     <TopBar title="申請の詳細" onBack={onBack} />
     <div className="space-y-4 px-6 pb-8 pt-1">
       <div className="flex items-end gap-4">
-        <a href={claim.fileUrl || undefined} target="_blank" rel="noreferrer" aria-label="領収書を開く"><ReceiptThumb src={claim.fileUrl} pdf={claim.mimeType === "application/pdf"} className="h-[96px] w-[74px]" /></a>
+        {claim.rail && !claim.fileUrl ? <TrainFront className="size-10 shrink-0" /> : <a href={claim.fileUrl || undefined} target="_blank" rel="noreferrer" aria-label="領収書を開く"><ReceiptThumb src={claim.fileUrl} pdf={claim.mimeType === "application/pdf"} className="h-[96px] w-[74px]" /></a>}
         <div className="min-w-0 pb-0.5"><Amount value={claim.amount} className="block text-[38px] leading-none" /><p className="mt-2 truncate text-[16px]">{claim.payee}</p>
-          <p className="truncate text-[12.5px] tracking-[0.04em] text-muted-foreground">{dayLabel(claim.spentOn)}・{claim.purpose}</p></div>
+          <p className="truncate text-[12.5px] tracking-[0.04em] text-muted-foreground">{dayLabel(claim.spentOn)}・{claim.purpose}</p>{claim.rail && <p className="mt-1 break-words text-sm">{railDetails(claim.rail)}</p>}</div>
       </div>
       {s === "RETURNED" ? <Notice tone="ng" title={`経理からのコメント${claim.reviewerName ? `・${claim.reviewerName}` : ""}`}>{claim.reviewNote}</Notice> : null}
       <Card className="px-5 py-5"><Eyebrow className="mb-4">PROGRESS ・ 進み具合</Eyebrow>

@@ -38,7 +38,7 @@ export default async function ExpenseCapturePage({ searchParams }: { searchParam
   const claims: MyClaim[] = mine.slice(0, 100).map((row) => ({
     id: row.id, updatedAt: row.updatedAt, createdAt: row.createdAt,
     submittedAt: row.history.filter((entry) => entry.action === "SUBMIT" || entry.action === "RESUBMIT" || entry.action === "EDIT").at(-1)?.at || row.createdAt,
-    spentOn: row.spentOn, payee: row.payee, purpose: row.purpose, amount: row.amount, status: row.status,
+    spentOn: row.spentOn, payee: row.payee, purpose: row.purpose, amount: row.amount, status: row.status, rail: row.rail,
     reviewNote: row.reviewNote || "", reviewerName: row.reviewedById ? row.reviewerName : "", reviewedAt: row.reviewedAt || "", paidAt: row.paidAt || "",
     categoryId: row.categoryId || "", categoryName: row.categoryId ? row.categoryName : "", projectId: row.projectId || "", projectName: row.projectId ? row.projectName : "",
     paidWith: row.paidWith || "", memo: row.memo || "", registrationNumber: row.registrationNumber || "",

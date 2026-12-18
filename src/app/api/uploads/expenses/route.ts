@@ -36,7 +36,12 @@ export async function POST(request: Request) {
     const claimId = field(formData, "claimId"), version = field(formData, "version");
     if (Boolean(claimId) !== Boolean(version)) throw new Error("申請と更新情報を確認してください");
     const upload = formData.get("file"), file = upload instanceof File && upload.name ? upload : undefined;
-    if (!claimId && (!file || !file.size)) return NextResponse.json({ error: "領収書の写真かPDFを添付してください" }, { status: 400 });
+    const ticket = field(formData, "ticket");
+    const rail = field(formData, "kind") === "rail" ? {
+      from: field(formData, "from"), to: field(formData, "to"), ticket: ticket as "IC" | "TICKET",
+      roundTrip: field(formData, "roundTrip") === "true", oneWay: Number(field(formData, "oneWay")),
+    } : undefined;
+    if (!rail && !claimId && (!file || !file.size)) return NextResponse.json({ error: "領収書の写真かPDFを添付してください" }, { status: 400 });
     const extension = file ? allowedUploadTypes.get(file.type) : undefined;
     if (file && !extension) throw new Error("PDF、JPEG、PNGのみアップロードできます");
     if (file && file.size > maxUploadSize) throw new Error("ファイルサイズは10MB以内にしてください");
@@ -49,7 +54,7 @@ export async function POST(request: Request) {
       categoryId: field(formData, "categoryId") || undefined, projectId: field(formData, "projectId") || undefined,
       paidWith: (field(formData, "paidWith") || undefined) as ExpensePaidWith | undefined, memo: field(formData, "memo"),
       registrationNumber: field(formData, "registrationNumber").normalize("NFKC").replace(/[\s-]/g, "").toUpperCase() || undefined,
-      taxBreakdown: taxBreakdown(formData),
+      taxBreakdown: taxBreakdown(formData), rail,
       ...(file && name ? { file: { fileUrl: receivedInvoiceFileUrl(name), originalFileName: file.name, mimeType: file.type as ExpenseFile["mimeType"], ocrText: field(formData, "ocrText") } } : {}) };
     const input: ExpenseMutation = claimId ? { action: "update", id, version, ...contents } : { action: "submit", ...contents };
     const data = await readData();

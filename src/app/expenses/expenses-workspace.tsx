@@ -31,6 +31,9 @@ import { expenseAction, expensePayoutAction, expensePayoutDetailAction } from ".
 import { BatchForm } from "./batch-form";
 import { CardPanel } from "./card-panel";
 import { ExpenseForm, type Option } from "./expense-form";
+import { TrainFront } from "lucide-react";
+import { RailExpenseForm } from "./rail-expense-form";
+import { railDetails, railLabel } from "@/lib/rail-trip";
 
 type Summary = ReturnType<typeof expenseSettlementSummary>;
 type RunAction = (input: ExpenseWorkflowMutation, title: string, onSuccess?: () => void) => void;
@@ -66,13 +69,15 @@ export function ExpensesWorkspace({ company, views, summary, projects, categorie
   const filtered = useMemo(() => {
     const terms = query.normalize("NFKC").toLocaleLowerCase("ja-JP").trim().split(/\s+/).filter(Boolean);
     return scoped.filter((row) => (!month || expenseMonth(row) === month) && (showWithdrawn || row.status !== "WITHDRAWN") && (status === "all" || row.status === status)
-      && terms.every((term) => `${row.payee} ${row.purpose} ${row.submitterName} ${row.memo || ""}`.normalize("NFKC").toLocaleLowerCase("ja-JP").includes(term)));
+      && terms.every((term) => `${row.rail ? railLabel(row.rail) : ""} ${row.payee} ${row.purpose} ${row.submitterName} ${row.memo || ""}`.normalize("NFKC").toLocaleLowerCase("ja-JP").includes(term)));
   }, [scoped, month, showWithdrawn, status, query]);
   const active = scoped.find((row) => row.id === activeId), activeIndex = filtered.findIndex((row) => row.id === activeId);
   const totals = summary[view].totals;
   const open = (id: string) => { setCreating(false); setActiveId(id); };
   const close = () => { if (!busy.current) { setCreating(false); setActiveId(""); } };
-  const create = () => { setBatch(false); setCreating(true); setActiveId(""); };
+  const [rail, setRail] = useState(false);
+  const create = () => { setRail(false); setBatch(false); setCreating(true); setActiveId(""); };
+  const title = rail ? "交通費を申請" : "領収書を提出";
   const reset = () => { setQuery(""); setMonth(""); setStatus("all"); setShowWithdrawn(false); };
   const step = (offset: number) => !pending && activeIndex >= 0 && filtered[activeIndex + offset] ? () => open(filtered[activeIndex + offset].id) : undefined;
   const run: RunAction = (input, title, onSuccess) => {
@@ -114,6 +119,7 @@ export function ExpensesWorkspace({ company, views, summary, projects, categorie
 
   return <div className="min-w-0 space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2">{tabs || <span />}<div className="flex flex-wrap justify-end gap-2"><Button asChild variant="outline"><Link href="/expenses/capture"><Camera className="size-4" />スマホで撮って申請</Link></Button>
+      {company === "JAPAN" && <Button type="button" variant="outline" disabled={pending} onClick={() => { create(); setRail(true); }}><TrainFront className="size-4" />交通費を申請</Button>}
       <Button type="button" variant="outline" disabled={pending} onClick={() => { close(); setBatch(true); }}><Files className="size-4" />まとめて提出</Button>
       <Button type="button" disabled={pending} onClick={create}><Plus className="size-4" />領収書を提出</Button></div></div>
     {view === "mine" ? <MyStats stats={stats} /> : null}
@@ -131,7 +137,7 @@ export function ExpensesWorkspace({ company, views, summary, projects, categorie
         <MonthTabs label="支払月" value={month} months={months} counts={counts} today={today} onChange={setMonth} />
         <FilterPanel activeCount={Number(showWithdrawn)} onReset={reset} primary={<>
           <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input aria-label="申請を検索" placeholder="支払先・用途・申請者・メモを検索" value={query} onChange={(event) => setQuery(event.target.value)} className="pl-9" /></div>
+            <Input aria-label="申請を検索" placeholder="支払先・駅名・用途・申請者・メモを検索" value={query} onChange={(event) => setQuery(event.target.value)} className="pl-9" /></div>
           <OptionTabs label="状態" value={status} options={statusOptions} onChange={setStatus} />
         </>}><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={showWithdrawn} onChange={(event) => setShowWithdrawn(event.target.checked)} />取り下げも表示</label></FilterPanel>
         <div className="grid lg:min-h-[520px] lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]">
@@ -140,19 +146,20 @@ export function ExpensesWorkspace({ company, views, summary, projects, categorie
             {filtered.length ? <table className="record-cards record-cards-stack workspace-record-table w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground"><tr><th>支払先</th><th>支払日</th>{view === "all" ? <th>申請者</th> : null}<th>科目</th><th className="text-right">金額</th><th>状態</th></tr></thead>
               <tbody>{filtered.map((row) => <tr key={`${row.id}:${row.updatedAt}`} {...cardPressProps(() => { if (!pending) open(row.id); })} data-active={row.id === activeId ? "" : undefined}>
-                <td className="record-card-title"><button type="button" data-selection-open className="record-card-open" title="開く" disabled={pending} onClick={() => open(row.id)}>{row.payee}</button><div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{row.purpose}</div></td>
+                <td className="record-card-title"><button type="button" data-selection-open className="record-card-open" title="開く" disabled={pending} onClick={() => open(row.id)}>{row.rail ? railLabel(row.rail) : row.payee}</button><div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{row.purpose}</div></td>
                 <td data-card-sub>{formatDate(row.spentOn)}</td>{view === "all" ? <td data-card-line>{row.submitterName}</td> : null}
                 <td data-card-hide className="text-muted-foreground">{row.categoryName}</td><td data-card-end className="text-right"><Money value={row.amount} /></td><td><ExpenseBadge status={row.status} />{canManage && row.status === "PAID" && row.payout ? <span className="ml-1 text-xs text-muted-foreground">明細照合済</span> : null}</td>
               </tr>)}</tbody>
             </table> : <div className="flex flex-col items-center gap-3 py-12 text-sm text-muted-foreground"><p>条件に合う申請がありません</p><Button type="button" variant="outline" onClick={reset}>条件をリセット</Button>{!scoped.length ? <Button type="button" disabled={pending} onClick={create}>最初の領収書を提出する</Button> : null}</div>}
           </div>
-          <RecordDetail wide={wide} open={creating || Boolean(active)} title={creating ? "領収書を提出" : active?.payee || "経費の申請"} label="経費申請の詳細" resetKey={creating ? "new" : activeId}
+          <RecordDetail wide={wide} open={creating || Boolean(active)} title={creating ? title : active?.payee || "経費の申請"} label="経費申請の詳細" resetKey={creating ? title : activeId}
             onClose={close} onPrevious={creating ? undefined : step(-1)} onNext={creating ? undefined : step(1)}>
             <div className="space-y-4 p-3">
-              {wide && (creating || active) ? <div className="flex items-center gap-2 border-b pb-3"><h2 className="min-w-0 flex-1 truncate text-sm font-medium">{creating ? "領収書を提出" : active?.payee}</h2>
+              {wide && (creating || active) ? <div className="flex items-center gap-2 border-b pb-3"><h2 className="min-w-0 flex-1 truncate text-sm font-medium">{creating ? title : active?.payee}</h2>
                 {!creating ? <><Button type="button" variant="outline" size="icon" aria-label="前の申請" disabled={!step(-1)} onClick={step(-1)}><ChevronLeft className="size-4" /></Button><Button type="button" variant="outline" size="icon" aria-label="次の申請" disabled={!step(1)} onClick={step(1)}><ChevronRight className="size-4" /></Button></> : null}
                 <Button type="button" variant="ghost" size="icon" aria-label="詳細を閉じる" disabled={pending} onClick={close}><X className="size-4" /></Button></div> : null}
-              {creating ? <ExpenseForm key="new" company={company} today={today} projects={projects} categories={categories} pending={pending} save={save} />
+              {creating && rail ? <RailExpenseForm today={today} projects={projects} categories={categories} pending={pending} save={save} />
+              : creating ? <ExpenseForm key="new" company={company} today={today} projects={projects} categories={categories} pending={pending} save={save} />
                 : active ? <ExpenseDetail key={`${active.id}:${active.updatedAt}`} row={active} company={company} today={today} projects={projects} categories={categories} actors={actors} wide={wide} canManage={canManage} canReconcile={canReconcile} pending={pending} save={save} run={run} />
                   : <p className="py-12 text-center text-sm text-muted-foreground">{activeId ? "申請を読み込んでいます。" : "申請を開くと詳細を確認できます。"}</p>}
             </div>
@@ -216,7 +223,8 @@ function ExpenseDetail({ row, company, today, projects, categories, actors, wide
         <img src={row.fileUrl} alt={`${row.payee}の領収書`} className="max-h-80 w-full rounded-lg border object-contain" />
         : row.mimeType === "application/pdf" && wide ? <iframe src={row.fileUrl} title={`${row.payee}の領収書`} className="h-80 w-full rounded-lg border" /> : null}
       <a href={row.fileUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 text-sm underline underline-offset-4"><ExternalLink className="size-4" />原本を開く</a>
-    </section> : <p className="text-sm text-muted-foreground">領収書が添付されていません。</p>}
+    </section> : row.rail ? null : <p className="text-sm text-muted-foreground">領収書が添付されていません。</p>}
+    {row.rail && <p className="break-words text-sm font-medium">{railDetails(row.rail)}</p>}
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
       <dt className="text-muted-foreground">状態</dt><dd><ExpenseBadge status={row.status} /></dd>
       {([["支払日", formatDate(row.spentOn)], ["金額", <Money key="amount" value={row.amount} />], ["支払先", row.payee], ["用途", row.purpose], ["科目", row.categoryName], ["案件", row.projectName],
@@ -241,7 +249,8 @@ function ExpenseDetail({ row, company, today, projects, categories, actors, wide
     </section> : null}
     {canManage && canReconcile && row.status === "PAID" ? <PayoutSection key={row.updatedAt} company={company} claimId={row.id} /> : null}
     {row.editable ? <section className="space-y-3 border-t pt-4"><h3 className="text-sm font-medium">申請を編集</h3>
-      <ExpenseForm row={row} company={company} today={today} projects={projects} categories={categories} pending={pending} save={save} />
+      {row.rail ? <RailExpenseForm row={row} today={today} projects={projects} categories={categories} pending={pending} save={save} />
+        : <ExpenseForm row={row} company={company} today={today} projects={projects} categories={categories} pending={pending} save={save} />}
       <Button type="button" variant="outline" disabled={pending} onClick={() => { if (window.confirm("この申請を取り下げますか？")) run({ action: "withdraw", ...target }, "申請を取り下げました。"); }}>取り下げ</Button>
     </section> : null}
     <section className="space-y-3 border-t pt-4"><h3 className="text-sm font-medium">履歴</h3><ol className="space-y-3 text-xs text-muted-foreground">{row.history.slice().reverse().map((entry, index) =>

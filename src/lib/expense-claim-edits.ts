@@ -6,6 +6,7 @@ import { bankCategorySection } from "@/lib/bank-category-catalog";
 import { matchesCompany, type CompanyScope } from "@/lib/company";
 import { expenseEditableBy, expenseMonth } from "@/lib/expense-claims";
 import { uploadedFileNameFromUrl } from "@/lib/files";
+import { stationName } from "@/lib/rail-trip";
 import { assertCan, assertCompanyAccess, can, canAccessCompany } from "@/lib/rbac";
 import type { AppData, ExpenseClaim, ExpenseClaimAction, User } from "@/lib/types";
 
@@ -63,6 +64,10 @@ const required = (label: string, max: number) => z.string().trim().min(1, `${lab
 const reference = required("対象", 1000), version = required("更新情報", 20000);
 const memo = z.string().trim().max(1000, "メモは1000文字以内にしてください").optional();
 const fields = {
+  rail: z.object({
+    from: required("出発駅", 60).transform(stationName), to: required("到着駅", 60).transform(stationName),
+    ticket: z.enum(["IC", "TICKET"]), roundTrip: z.boolean(), oneWay: z.number().int().positive(),
+  }).strict().optional(),
   spentOn: z.string().refine((value) => isBankDate(value) && value <= bankToday(), "支払日は今日以前の実在する日付にしてください"),
   amount: z.number().finite().int("金額は整数円で入力してください").positive("金額は1円以上にしてください"),
   payee: required("支払先", 100), purpose: required("用途", 200),
@@ -103,11 +108,17 @@ export function applyExpenseMutation(data: AppData, actor: Actor, company: Compa
   assertCan(actor, ["submit", "update", "withdraw"].includes(input.action) ? "submit:expenses" : "manage:expenses");
   const value = mutationSchema.parse(input);
   if (value.action === "submit" || value.action === "update") {
+    if (value.rail) {
+      const { from, to, oneWay, roundTrip } = value.rail;
+      if (company !== "JAPAN" || !from || !to || from === to) throw new Error("異なる出発駅と到着駅を入力してください");
+      if (value.amount !== oneWay * (roundTrip ? 2 : 1)) throw new Error("運賃と申請金額が一致しません");
+    }
     if (value.projectId && !data.projects.some((row) => row.id === value.projectId && !row.deletedAt && matchesCompany(row, company))) throw new Error("この会社の案件を選択してください");
     if (value.categoryId && !expenseCategoryOptions(data, company).some((row) => row.value === value.categoryId)) throw new Error("利用できる経費の勘定科目を選択してください");
     const tax = value.taxBreakdown && Object.fromEntries(Object.entries(value.taxBreakdown).filter(([, amount]) => amount)) as NonNullable<typeof value.taxBreakdown>;
     if (tax && (tax.rate10 || 0) + (tax.rate8 || 0) >= value.amount) throw new Error("消費税額は金額より小さくしてください");
     const contents = { spentOn: value.spentOn, amount: value.amount, payee: value.payee, purpose: value.purpose,
+      rail: value.rail,
       categoryId: value.categoryId, projectId: value.projectId, paidWith: value.paidWith, memo: value.memo,
       registrationNumber: value.registrationNumber, taxBreakdown: tax && Object.keys(tax).length ? tax : undefined, ...value.file };
     if (value.action === "submit") {
@@ -120,6 +131,7 @@ export function applyExpenseMutation(data: AppData, actor: Actor, company: Compa
     const row = claim(data, company, value.id, value.version);
     if (row.submittedById !== actor.id) throw new Error("権限がありません");
     assertState(expenseEditableBy(actor, row));
+    if (Boolean(row.rail) !== Boolean(value.rail)) throw new Error("申請の種類は変更できません");
     const action = row.status === "RETURNED" ? "RESUBMIT" : "EDIT", at = stamp(row.updatedAt);
     Object.assign(row, contents, { status: "SUBMITTED", updatedAt: at });
     delete row.reviewNote;

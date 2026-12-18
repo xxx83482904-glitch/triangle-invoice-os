@@ -15,7 +15,9 @@ import { InstallHint } from "./install-hint";
 import { amountOf, cardMatches, claimFields, emptyFields, missing, type CardReceiptView, type CardUseView, type Draft, type FieldKey, type MyCardView, type MyClaim, type Option, type PayKind, type ScreenState, type SheetState } from "./model";
 import { BatchScreen, ConfirmScreen, DetailScreen, DoneScreen, HomeScreen, ListScreen, ReadingScreen } from "./screens";
 import { DangerSheet, DateSheet, PayKindSheet, PickerSheet, TextSheet, WithdrawSheet } from "./sheets";
-import { yen } from "./ui";
+import { Screen, SecondaryButton, TopBar, yen } from "./ui";
+import { TrainFront } from "lucide-react";
+import { RailExpenseForm } from "../rail-expense-form";
 
 const STORAGE_PAID_WITH = "triangle:expense-capture:paid-with";
 const readFields: Partial<Record<ReceiptField, FieldKey>> = { spentOn: "spentOn", amount: "amount", payee: "payee", purpose: "purpose", categoryId: "categoryId", paidWith: "paidWith", registrationNumber: "registrationNumber" };
@@ -270,6 +272,7 @@ export function CaptureApp({ name, company, today, categories, projects, recentP
   };
 
   const edit = (claim: MyClaim) => {
+    if (claim.rail) { push({ name: "rail", id: claim.id }); return; }
     const key = `edit:${claim.id}`;
     setDrafts((rows) => rows.some((row) => row.key === key) ? rows : [...rows, { key, kind: "expense" as const, preview: claim.mimeType.startsWith("image/") ? claim.fileUrl : "", pdf: claim.mimeType === "application/pdf",
       state: "ready", manual: true, fields: claimFields(claim), auto: {}, touched: {}, ocrText: "", warnings: [], error: "", claim, more: false }]);
@@ -301,16 +304,40 @@ export function CaptureApp({ name, company, today, categories, projects, recentP
     closeSheet();
   };
 
+  const [railPending, setRailPending] = useState(false);
+  const [railError, setRailError] = useState("");
+  const railButton = company === "JAPAN" ? <SecondaryButton onClick={() => { setRailError(""); push({ name: "rail" }); }}><TrainFront className="size-5" />交通費を申請</SecondaryButton> : null;
   let view: React.ReactNode = null;
-  if (screen.name === "home" && card) {
+  if (screen.name === "rail") {
+    const row = claims.find((claim) => claim.id === screen.id);
+    const saveRail = async (data: FormData) => {
+      if (railPending) return;
+      setRailPending(true); setRailError("");
+      try {
+        const response = await fetch("/api/uploads/expenses", { method: "POST", body: data });
+        const body = await response.json();
+        if (!response.ok || !body.id) throw new Error(body.error || "保存できませんでした");
+        setFresh((rows) => new Set(rows).add(body.id));
+        router.refresh();
+        if (row) back();
+        else replace({ name: "done", count: 1, total: Number(data.get("amount")), label: data.get("from") + " → " + data.get("to") });
+      } catch (error) { setRailError(error instanceof Error ? error.message : "保存できませんでした"); }
+      finally { setRailPending(false); }
+    };
+    view = <Screen><TopBar title={row ? "交通費を編集" : "交通費を申請"} onBack={railPending ? undefined : back} />
+      <div className="px-5 pb-8">{screen.id && !row ? "申請が見つかりません" :
+        <RailExpenseForm row={row} today={today} projects={projects} categories={categories} pending={railPending} save={saveRail} />}
+        {railError && <p role="alert" className="mt-2 text-sm text-destructive">{railError}</p>}
+      </div></Screen>;
+  } else if (screen.name === "home" && card) {
     view = <CardHomeScreen name={name} card={card} stats={stats} returned={mine.returned.length} drafts={unsent.length} install={<InstallHint />}
-      onCard={() => openCamera("auto", "card")} onExpense={() => openCamera("auto", "expense")} onLibrary={() => setSheet({ kind: "payKind" })}
+      railButton={railButton} onCard={() => openCamera("auto", "card")} onExpense={() => openCamera("auto", "expense")} onLibrary={() => setSheet({ kind: "payKind" })}
       onList={() => push({ name: "list" })} onMissing={() => push({ name: "missing" })}
       onReturned={() => mine.returned.length === 1 ? push({ name: "detail", id: mine.returned[0].id }) : push({ name: "list" })}
       onDrafts={() => unsent.length === 1 ? push({ name: "confirm", key: unsent[0].key, mode: "single" }) : push({ name: "batch" })} />;
   } else if (screen.name === "home") {
     view = <HomeScreen name={name} stats={stats} returned={mine.returned.length} drafts={unsent.length} install={<InstallHint />}
-      onCamera={() => openCamera("auto")} onLibrary={() => openLibrary()} onList={() => push({ name: "list" })}
+      railButton={railButton} onCamera={() => openCamera("auto")} onLibrary={() => openLibrary()} onList={() => push({ name: "list" })}
       onReturned={() => mine.returned.length === 1 ? push({ name: "detail", id: mine.returned[0].id }) : push({ name: "list" })}
       onDrafts={() => unsent.length === 1 ? push({ name: "confirm", key: unsent[0].key, mode: "single" }) : push({ name: "batch" })} />;
   } else if (screen.name === "confirm") {

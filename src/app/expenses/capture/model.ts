@@ -7,6 +7,7 @@ export type PayKind = "expense" | "card";
 export type Option = { value: string; label: string };
 // One of the person's own claims, as the phone screens need it.
 export type MyClaim = {
+  rail?: import("@/lib/types").RailTrip;
   id: string; updatedAt: string; createdAt: string; submittedAt: string; spentOn: string; payee: string; purpose: string; amount: number; status: ExpenseClaimStatus;
   reviewNote: string; reviewerName: string; reviewedAt: string; paidAt: string; categoryId: string; categoryName: string; projectId: string; projectName: string;
   paidWith: ExpensePaidWith | ""; memo: string; registrationNumber: string; tax10: number; tax8: number; fileUrl: string; mimeType: string; editable: boolean;
@@ -21,6 +22,7 @@ export type Draft = {
   claim?: MyClaim; more: boolean;
 };
 export type ScreenState =
+  | { name: "rail"; id?: string }
   | { name: "home" }
   | { name: "confirm"; key: string; mode: "single" | "batch" | "edit" }
   | { name: "batch" }

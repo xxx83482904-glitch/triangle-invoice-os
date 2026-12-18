@@ -215,9 +215,14 @@ export type CardReceipt = {
 // The bank row that paid a settled claim back. Claims settled together for one person share the row; the evidence detects later bank edits.
 export type ExpensePayoutLink = { transactionId: string; evidence: string; linkedAt: string; linkedById: string };
 // One receipt a staff member paid for and wants back: submitted, reviewed by accounting, then settled.
+export type RailTrip = {
+  from: string; to: string; ticket: "IC" | "TICKET"; roundTrip: boolean; oneWay: number;
+};
+
 export type ExpenseClaim = {
   id: string; company: "JAPAN" | "CHINA"; submittedById: string;
   spentOn: string; amount: number; payee: string; purpose: string;
+  rail?: RailTrip;
   categoryId?: string; projectId?: string; paidWith?: ExpensePaidWith;
   fileUrl?: string; originalFileName?: string; mimeType?: string; ocrText?: string;
   // 適格請求書の登録番号 (T + 13 digits) and the consumption tax printed per rate, as read from the receipt.
